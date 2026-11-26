@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LabLens · 科研数据体检站</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">L</div>
+      <div>
+        <h1>LabLens <span>科研数据体检站</span></h1>
+        <p>把标注、实验、投稿三张皮，合成一份可复核的体检报告</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn btn-ghost" id="loadDemoAll">加载示例数据</button>
+      <button class="btn btn-primary" id="exportAll">导出审计报告</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="agreement" role="tab">① 标注一致性审计</button>
+    <button class="tab" data-tab="ablation" role="tab">② 消融实验看板</button>
+    <button class="tab" data-tab="checklist" role="tab">③ 投稿合规清单</button>
+    <button class="tab" data-tab="about" role="tab">作品说明</button>
+  </nav>
+
+  <main>
+    <!-- ========== 模块 1 ========== -->
+    <section class="panel active" id="panel-agreement">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h2>标注数据</h2>
+            <span class="badge">CSV · 两名标注者</span>
+          </div>
+          <p class="hint">格式：<code>item_id,rater_a,rater_b</code>。第一行可为表头。点击上传本地文件，或先加载示例数据体验。</p>
+          <div class="upload-row">
+            <input type="file" id="fileAgreement" accept=".csv,text/csv" />
+            <button class="btn btn-primary" id="runAgreement">开始审计</button>
+          </div>
+          <div id="agreementError" class="alert" hidden></div>
+          <div id="agreementPreview" class="preview-box">尚未加载数据。</div>
+          <div id="agreementHealth" class="health-card"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>审计结果</h2>
+            <span class="badge badge-green">Gwet's AC1</span>
+          </div>
+          <div class="metrics" id="agreementMetrics">
+            <div class="metric"><span class="metric-label">AC1</span><strong>—</strong></div>
+            <div class="metric"><span class="metric-label">观测一致率</span><strong>—</strong></div>
+            <div class="metric"><span class="metric-label">样本数</span><strong>—</strong></div>
+            <div class="metric"><span class="metric-label">类别数</span><strong>—</strong></div>
+          </div>
+          <div class="sub-title">混淆矩阵（行 = 标注者 A，列 = 标注者 B）</div>
+          <div id="confusionMatrix" class="table-wrap">—</div>
+          <div class="sub-title">各类别一致率</div>
+          <div id="classAgreement" class="bar-list">—</div>
+        </div>
+      </div>
+
+      <div class="card mt">
+        <div class="card-head">
+          <h2>待复核样本队列</h2>
+          <button class="btn btn-ghost btn-sm" id="exportDisagreements">导出冲突样本 CSV</button>
+        </div>
+        <p class="hint">两名标注者不一致的条目会被自动挑出，按出现顺序排列，可直接交给第三人仲裁。</p>
+        <div id="disagreementList" class="table-wrap">—</div>
+      </div>
+    </section>
+
+    <!-- ========== 模块 2 ========== -->
+    <section class="panel" id="panel-ablation">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h2>消融实验结果</h2>
+            <span class="badge">CSV · 分组 × 遮挡等级</span>
+          </div>
+          <p class="hint">格式：<code>group,tier,metric,value</code>。例如 <code>C,occ40,mAP50,0.412</code>。系统按遮挡等级排序并检测非单调回弹。</p>
+          <div class="upload-row">
+            <input type="file" id="fileAblation" accept=".csv,text/csv" />
+            <button class="btn btn-primary" id="runAblation">生成看板</button>
+          </div>
+          <div id="ablationError" class="alert" hidden></div>
+          <div id="ablationPreview" class="preview-box">尚未加载数据。</div>
+          <div id="ablationHealth" class="health-card"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>指标趋势</h2>
+            <label class="metric-switch">指标
+              <select id="metricSwitcher" class="metric-select"></select>
+            </label>
+            <span class="badge badge-green" id="metricBadge">mAP50</span>
+          </div>
+          <div id="ablationChart" class="chart-box">—</div>
+          <div id="ablationLegend" class="legend"></div>
+        </div>
+      </div>
+
+      <div class="card mt">
+        <div class="card-head">
+          <h2>异常回弹提示</h2>
+          <button class="btn btn-ghost btn-sm" id="exportAblation">导出结果表 CSV</button>
+        </div>
+        <p class="hint">遮挡越重，指标原则上不应上升。出现上升即标记为“需复核”，帮助在写论文前抓住反常数据。</p>
+        <div id="ablationAnomalies" class="alert-list">—</div>
+        <div id="ablationTable" class="table-wrap mt">—</div>
+      </div>
+    </section>
+
+    <!-- ========== 模块 3 ========== -->
+    <section class="panel" id="panel-checklist">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h2>投稿合规清单</h2>
+            <span class="badge">本地保存</span>
+          </div>
+          <p class="hint">勾选状态自动保存在浏览器，不会上传。适合投稿前逐项核对，避免漏写利益冲突、基金号或数据可用性声明。</p>
+          <div id="checklist" class="checklist"></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2>完成度</h2>
+            <span class="badge badge-green" id="checkProgressText">0 / 0</span>
+          </div>
+          <div class="progress"><div class="progress-bar" id="checkProgressBar"></div></div>
+          <div class="sub-title">导出</div>
+          <button class="btn btn-primary" id="exportChecklist">导出合规清单（Markdown）</button>
+          <div class="tip-box mt">
+            <strong>小提示</strong>
+            <p>清单条目可在 <code>app.js</code> 的 <code>CHECKLIST_ITEMS</code> 中按会议要求修改，适配不同投稿场景。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 作品说明 ========== -->
+    <section class="panel" id="panel-about">
+      <div class="card">
+        <div class="card-head"><h2>作品说明</h2><span class="badge">参赛信息</span></div>
+        <h3>作品名称</h3>
+        <p>LabLens · 科研数据体检站</p>
+        <h3>解决的真实问题</h3>
+        <p>研究生做实验时，标注一致性、消融结果、投稿合规三件事分散在 Excel、终端输出和邮件里。等到复现或投稿才发现“哪次结果、谁标的、有没有冲突、声明是否齐全”说不清。LabLens 把这三件事收拢成一份可导出、可复核的体检报告。</p>
+        <h3>参赛类别</h3>
+        <p>Web 应用（纯静态前端，零依赖，部署后即可访问）。</p>
+        <h3>核心功能</h3>
+        <ul>
+          <li>标注一致性审计：Gwet's AC1、混淆矩阵、类别一致率、冲突样本队列。</li>
+          <li>消融实验看板：按遮挡等级排序、多组趋势对比、非单调回弹自动标记。</li>
+          <li>投稿合规清单：本地保存进度，一键导出 Markdown 声明草稿。</li>
+        </ul>
+        <h3>AI 原生开发</h3>
+        <p>核心模块的生成提示词与复现步骤见 <code>码道开发记录.md</code>，可在华为云码道（CodeArts）中逐条执行并留存截图作为开发证明。</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>LabLens · 华为云码道 AI 原生开发参赛作品</span>
+    <span>数据仅在本地浏览器处理，不上传服务器</span>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
